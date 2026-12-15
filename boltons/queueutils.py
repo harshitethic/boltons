@@ -101,9 +101,16 @@ class BasePriorityQueue:
             representing the effective priority.
 
     """
-    # negating priority means larger numbers = higher priority
-    _default_priority_key = staticmethod(lambda p: -float(p or 0))
     _backend_type = list
+
+    @staticmethod
+    def _default_priority_key(priority):
+        # Negating priority means larger numbers = higher priority. Keep
+        # integers exact: float conversion can merge distinct priorities
+        # or overflow for integers outside the floating-point range.
+        if isinstance(priority, int):
+            return -priority
+        return -float(priority or 0)
 
     def __init__(self, **kw):
         self._pq = self._backend_type()
@@ -128,6 +135,16 @@ class BasePriorityQueue:
         and *priority* defaults to ``0``. Higher values representing
         higher priority, but this behavior can be controlled by
         setting *priority_key* in the constructor.
+
+        The default priority key preserves integer precision and converts
+        other priorities to floats. Tasks with equal priorities are
+        returned in insertion order.
+
+        >>> pq = HeapPriorityQueue()
+        >>> pq.add('lower', 2**53)
+        >>> pq.add('higher', 2**53 + 1)
+        >>> pq.pop()
+        'higher'
         """
         priority = self._get_priority(priority)
         if task in self._entry_map:
